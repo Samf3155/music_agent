@@ -12,7 +12,7 @@ class GenreAnalysisSkill:
     schema = GenreAnalysisSchema
     fallback = {"genre": "Post-Rock", "tempo": 100, "key": "C Major", "instruments": ["guitar", "drums"]}
 
-    @retry(stop=stop_after_attempt(1), wait=wait_fixed(500))
+    @retry(stop=stop_after_attempt(1), wait=wait_fixed(0.5))
     def run(self, params):
         try:
             validated = self.schema(**params)

@@ -1,17 +1,24 @@
+# ===== 核心框架 =====
 python-dotenv==1.2.2
 pydantic==2.12.5
-tenacity==8.3.0
-#spotipy==2.23.0
-pyncm==1.8.1       # 新增，Python版网易云API SDK，和spotipy一样用
-requests==2.32.3
-transformers==4.41.2
-torch==2.11.0
-neo4j==5.20.0
-faiss-cpu==1.13.2
-sentence-transformers==2.7.0
 langchain-openai==1.1.10
 langgraph==1.0.10
+
+# ===== Web API =====
 fastapi==0.135.1
 uvicorn==0.41.0
-mcp==1.27.0
-scipy==1.17.1
+
+# ===== 网易云音乐 =====
+pyncm==1.8.1
+
+# ===== 工具 =====
+tenacity==8.3.0
+requests==2.32.3
+
+# ===== 可选依赖（取消注释以启用）=====
+# neo4j==5.20.0          # 图数据库（knowledge/neo4j_client.py 需要）
+# faiss-cpu==1.13.2      # 向量检索（knowledge/vector_store.py 需要）
+# sentence-transformers==2.7.0  # 文本向量化（knowledge/vector_store.py 需要）
+# torch==2.11.0          # PyTorch（本地 AI 模型推理需要）
+# transformers==4.41.2   # HuggingFace（本地 AI 模型推理需要）
+# scipy==1.17.1          # 科学计算（本地音频生成需要）

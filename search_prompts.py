@@ -16,19 +16,51 @@ GLOBAL_SYSTEM_PROMPT = settings.SYSTEM_PROMPT
 # ==================================================
 # 2. 意图识别提示（用来判断用户是要推荐还是要作曲）
 # ==================================================
-def get_intent_recognition_prompt(user_query: str) -> str:
+def get_intent_recognition_prompt(user_query: str, chat_history: list = None) -> str:
     """
-    你可以改这里的规则，比如新增意图、调整判断逻辑
+    意图识别，支持多轮对话上下文
     """
+    # 构造历史上下文
+    history_section = ""
+    if chat_history:
+        recent = chat_history[-6:]  # 最近3轮对话
+        lines = []
+        for h in recent:
+            role = "用户" if h["role"] == "user" else "助手"
+            lines.append(f"{role}: {h['content'][:200]}")
+        history_section = f"""
+    对话历史（供参考）:
+    {chr(10).join(lines)}
+    """
+
     return f"""
     分析用户的需求: {user_query}
+    {history_section}
     严格返回JSON格式，不要加任何其他内容，格式必须如下:
-    {{"recommend": bool, "compose": bool}}
+    {{"intent": "意图类型"}}
+
+    意图类型只能是以下之一：
+    - "new_songs": 用户想听新歌，没有指定具体歌手或关键词
+       例如："推荐几首新歌"、"有什么好听的新歌"
+    - "hot_songs": 用户想听某个人或某种风格的热门歌曲，指定了关键词
+       例如："周杰伦的热门歌"、"摇滚热门歌"
+    - "music_search": 用户指定了具体歌手、歌名、风格，想搜索特定歌曲
+       例如："播放苏打绿的歌"、"找一首叫晴天的歌"
+    - "refine": 用户对上一轮推荐不满意，想换一批
+       例如："换一批"、"不要这个"、"来点别的"、"不喜欢"
+    - "similar": 用户想要和上一轮推荐类似的歌曲
+       例如："再来几首类似的"、"我想要这种风格的"、"多来点这种"
+    - "filter": 用户想在上一轮结果基础上筛选
+       例如："只要慢歌"、"不要Live版"、"要国语的"、"去掉摇滚"
+    - "compose": 用户明确要求作曲、写歌、生成音乐
+       例如："帮我作一首曲子"、"生成一段摇滚音乐"
+    - "chitchat": 用户只是闲聊，不涉及音乐推荐或作曲
+       例如："你好"、"今天天气怎么样"
 
     规则：
-    1. 如果用户提到了「推荐、找歌、听歌、有什么歌、好听的歌」，recommend设为true
-    2. 如果用户提到了「作曲、写歌、生成音乐、做一首、同风格的曲子」，compose设为true
-    3. 两个都要的话就都设为true
+    1. 有对话历史时，优先判断是否是 refine/similar/filter
+    2. refine/similar/filter 必须有对话历史才能判断，没有历史时按普通推荐处理
+    3. 不要脑补，用户没说的需求不要擅自添加
     4. 不要加任何解释，只返回JSON
     """
 
@@ -49,24 +81,60 @@ def get_music_search_prompt(user_query: str) -> str:
 # 4. 结果汇总提示（把推荐、作曲的结果整理成自然回答）
 # ==================================================
 def get_result_summarize_prompt(
-    user_query: str, 
-    recommend_music_list: list, 
-    composition_result: dict
+    user_query: str,
+    recommend_music_list: list,
+    composition_result,
+    chat_history: list = None
 ) -> str:
     """
-    你可以改这里的回答格式，比如调整排版、加emoji、加引导语
+    结果汇总，支持多轮对话上下文
     """
+    has_composition = composition_result and isinstance(composition_result, dict) and composition_result.get("audio_url")
+
+    if has_composition:
+        duration = composition_result.get('duration', 0)
+        prompt = composition_result.get('prompt', '未知')
+        file_path = composition_result.get('file_path', '')
+        audio_url = composition_result.get('audio_url', '')
+        composition_section = f"""
+    另外，我们为您生成了一首定制化AI乐曲：
+    - 风格描述：{prompt}
+    - 时长：约 {duration} 秒
+    - 文件路径：{file_path}
+    - 下载链接：{audio_url}
+    """
+    else:
+        composition_section = ""
+
+    # 多轮上下文
+    history_section = ""
+    if chat_history:
+        recent = chat_history[-4:]  # 最近2轮
+        lines = []
+        for h in recent:
+            role = "用户" if h["role"] == "user" else "助手"
+            lines.append(f"{role}: {h['content'][:200]}")
+        history_section = f"""
+    之前的对话:
+    {chr(10).join(lines)}
+
+    注意：如果这是用户要求"换一批"或"类似的"，请在回答中体现上下文关联，
+    比如"为您换了一批..."或"根据您刚才听的XX风格..."。
+    """
+
     return f"""
     用户的需求是: {user_query}
+    {history_section}
     我们为用户找到的推荐音乐是: {recommend_music_list}
-    我们为用户生成的定制化AI乐曲信息是: {composition_result}
+    {composition_section}
 
     请整理成友好的中文回答，格式要求：
     1. 开头先打招呼，比如"您好~我为您找到了这些内容👇"
     2. 推荐音乐部分，用列表列出来，每一行是「歌名 - 歌手」
-    3. 作曲结果部分，告诉用户生成的曲风、时长
+    3. 只有在真正生成了AI曲子时才描述作曲结果，包含风格、时长、文件路径（或下载链接）
     4. 结尾加一句："如果需要调整，随时告诉我哦~"
     5. 整体要亲切自然，不要太生硬
+    6. 重要：如果用户只是要推荐歌曲，不要主动提及AI作曲！
     """
 
 # ==================================================

@@ -9,8 +9,8 @@ schema:
     duration: { type: integer, minimum:5, maximum:300, default:30, description: 作曲时长，秒 }
 how-it-works:
   1. 校验参数
-  2. 构造作曲Prompt
-  3. 调用MusicGen生成音频
+  2. 构造作曲 Prompt
+  3. 调用 MiniMax Music-2.6 API 生成音频
 failure-handling:
   retry:
     max: 1
