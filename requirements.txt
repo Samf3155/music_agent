@@ -1,0 +1,17 @@
+python-dotenv==1.2.2
+pydantic==2.12.5
+tenacity==8.3.0
+#spotipy==2.23.0
+pyncm==1.8.1       # 新增，Python版网易云API SDK，和spotipy一样用
+requests==2.32.3
+transformers==4.41.2
+torch==2.11.0
+neo4j==5.20.0
+faiss-cpu==1.13.2
+sentence-transformers==2.7.0
+langchain-openai==1.1.10
+langgraph==1.0.10
+fastapi==0.135.1
+uvicorn==0.41.0
+mcp==1.27.0
+scipy==1.17.1
